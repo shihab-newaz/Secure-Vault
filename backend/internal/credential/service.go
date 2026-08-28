@@ -214,6 +214,13 @@ func (s *Service) Delete(ctx context.Context, id, userID uuid.UUID, ip, ua strin
 // CopyField decrypts and returns requested field for immediate clipboard transfer.
 // Records SECRET_COPIED audit event without logging the secret value.
 func (s *Service) CopyField(ctx context.Context, id, userID uuid.UUID, fieldName, password string, ip, ua string) (string, error) {
+	cred, err := s.store.GetCredentialForDecryption(ctx, id, userID)
+	if err != nil {
+		return "", err
+	}
+	if !IsAllowedField(cred.Type, fieldName) {
+		return "", ErrFieldNotFound
+	}
 	user, err := s.store.GetUserByID(ctx, userID)
 	if err != nil {
 		return "", err
@@ -224,11 +231,6 @@ func (s *Service) CopyField(ctx context.Context, id, userID uuid.UUID, fieldName
 			"reason": "invalid_password", "target_field": fieldName,
 		})
 		return "", ErrUnauthorized
-	}
-
-	cred, err := s.store.GetCredentialForDecryption(ctx, id, userID)
-	if err != nil {
-		return "", err
 	}
 
 	decryptedBytes, err := s.cipher.Decrypt(cred.EncryptedPayload, cred.Nonce)
@@ -262,7 +264,13 @@ func (s *Service) CopyField(ctx context.Context, id, userID uuid.UUID, fieldName
 
 // RevealField requires re-verifying user's password with Argon2id before decrypting and disclosing the secret.
 func (s *Service) RevealField(ctx context.Context, id, userID uuid.UUID, fieldName, password string, ip, ua string) (string, error) {
-	// Retrieve user to check password
+	cred, err := s.store.GetCredentialForDecryption(ctx, id, userID)
+	if err != nil {
+		return "", err
+	}
+	if !IsAllowedField(cred.Type, fieldName) {
+		return "", ErrFieldNotFound
+	}
 	user, err := s.store.GetUserByID(ctx, userID)
 	if err != nil {
 		return "", err
@@ -276,11 +284,6 @@ func (s *Service) RevealField(ctx context.Context, id, userID uuid.UUID, fieldNa
 			"target_field": fieldName,
 		})
 		return "", ErrUnauthorized
-	}
-
-	cred, err := s.store.GetCredentialForDecryption(ctx, id, userID)
-	if err != nil {
-		return "", err
 	}
 
 	decryptedBytes, err := s.cipher.Decrypt(cred.EncryptedPayload, cred.Nonce)

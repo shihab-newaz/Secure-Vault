@@ -117,6 +117,9 @@ func main() {
 
 	// 7. Setup Router and Middlewares
 	router := gin.New()
+	if err := router.SetTrustedProxies(nil); err != nil {
+		log.Fatalf("FATAL: failed to configure trusted proxies: %v", err)
+	}
 	router.Use(middleware.RequestLogger())
 	router.Use(middleware.PanicRecovery())
 	router.Use(middleware.SecurityHeaders(isProduction))

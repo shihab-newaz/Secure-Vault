@@ -41,7 +41,8 @@ var ProhibitedKeys = []string{
 	"key",
 }
 
-// Service records security events while guaranteeing that no secrets can ever be written into the audit trail.
+// Service records security events after applying defense-in-depth metadata redaction.
+// Callers must use typed, non-secret metadata and must never pass credential values.
 type Service struct {
 	store database.Store
 }
@@ -50,7 +51,7 @@ func NewService(store database.Store) *Service {
 	return &Service{store: store}
 }
 
-// SanitizeMetadata recursively removes any keys or values containing prohibited keywords.
+// SanitizeMetadata recursively redacts prohibited keys and obvious token-like values.
 func SanitizeMetadata(meta map[string]interface{}) map[string]interface{} {
 	if meta == nil {
 		return map[string]interface{}{}

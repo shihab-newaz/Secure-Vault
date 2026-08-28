@@ -113,7 +113,7 @@ func TestCredential_RevealRequiresPasswordReAuth(t *testing.T) {
 	var meta map[string]interface{}
 	err = json.Unmarshal(eventsAfter[0].Metadata, &meta)
 	require.NoError(t, err)
-	assert.NotContains(t, meta, "sk_live_very_secret_key_9999")
+	assert.NotContains(t, string(eventsAfter[0].Metadata), "sk_live_very_secret_key_9999")
 }
 
 func TestCredential_CrossUserIsolation(t *testing.T) {
@@ -165,7 +165,7 @@ func TestCredential_CopySecretAuditedWithoutSecretValue(t *testing.T) {
 	err = json.Unmarshal(events[0].Metadata, &meta)
 	require.NoError(t, err)
 	assert.Equal(t, "password", meta["field_copied"])
-	assert.NotContains(t, meta, "db_super_password_456!")
+	assert.NotContains(t, string(events[0].Metadata), "db_super_password_456!")
 }
 
 func TestCredential_UpdateOmittedSecretPreservesValue(t *testing.T) {

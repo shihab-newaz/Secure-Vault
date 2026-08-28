@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CredentialCard } from '../features/credentials/CredentialCard';
@@ -66,8 +65,21 @@ describe('Credential Masking Invariants', () => {
     const copyButtons = screen.getAllByTitle(/Copy/);
     fireEvent.click(copyButtons[0]);
 
+    fireEvent.change(screen.getByLabelText('Account password'), {
+      target: { value: 'MasterPassword123!' },
+    });
+    const confirmButton = screen
+      .getAllByRole('button', { name: /^Copy$/ })
+      .find((button) => button.getAttribute('type') === 'submit');
+    expect(confirmButton).toBeDefined();
+    fireEvent.click(confirmButton!);
+
     await waitFor(() => {
-      expect(api.credentials.copy).toHaveBeenCalledWith('c1-uuid-1234', expect.any(String));
+      expect(api.credentials.copy).toHaveBeenCalledWith(
+        'c1-uuid-1234',
+        expect.any(String),
+        'MasterPassword123!'
+      );
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(mockSecret);
     });
 

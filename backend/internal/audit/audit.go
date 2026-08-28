@@ -18,6 +18,7 @@ const (
 	EventCredentialUpdated  = "CREDENTIAL_UPDATED"
 	EventCredentialDeleted  = "CREDENTIAL_DELETED"
 	EventSecretCopied       = "SECRET_COPIED"
+	EventSecretCopyFailed   = "SECRET_COPY_FAILED"
 	EventSecretRevealed     = "SECRET_REVEALED"
 	EventSecretRevealFailed = "SECRET_REVEAL_FAILED"
 	EventPasswordChanged    = "PASSWORD_CHANGED"

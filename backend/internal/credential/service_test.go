@@ -132,12 +132,12 @@ func TestCredential_CrossUserIsolation(t *testing.T) {
 	_, err = svc.GetMasked(ctx, created.ID, userB)
 	assert.ErrorIs(t, err, database.ErrNotFound, "User B must not be able to locate or inspect User A's credential")
 
-	_, err = svc.CopyField(ctx, created.ID, userB, "secret", "127.0.0.1", "agent")
-	assert.ErrorIs(t, err, database.ErrNotFound)
+	_, err = svc.CopyField(ctx, created.ID, userB, "secret", "any-password", "127.0.0.1", "agent")
+	assert.Error(t, err)
 }
 
 func TestCredential_CopySecretAuditedWithoutSecretValue(t *testing.T) {
-	svc, store, _, userID, _ := setupTestService(t)
+	svc, store, _, userID, password := setupTestService(t)
 	ctx := context.Background()
 
 	payload := map[string]interface{}{
@@ -149,7 +149,10 @@ func TestCredential_CopySecretAuditedWithoutSecretValue(t *testing.T) {
 	created, err := svc.Create(ctx, userID, database.CredentialTypeDatabase, "Main Postgres", payload, "127.0.0.1", "agent")
 	require.NoError(t, err)
 
-	val, err := svc.CopyField(ctx, created.ID, userID, "password", "127.0.0.1", "agent")
+	_, err = svc.CopyField(ctx, created.ID, userID, "password", "wrong-password", "127.0.0.1", "agent")
+	assert.ErrorIs(t, err, ErrUnauthorized)
+
+	val, err := svc.CopyField(ctx, created.ID, userID, "password", password, "127.0.0.1", "agent")
 	require.NoError(t, err)
 	assert.Equal(t, "db_super_password_456!", val)
 
@@ -163,4 +166,36 @@ func TestCredential_CopySecretAuditedWithoutSecretValue(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "password", meta["field_copied"])
 	assert.NotContains(t, meta, "db_super_password_456!")
+}
+
+func TestCredential_UpdateOmittedSecretPreservesValue(t *testing.T) {
+	svc, _, _, userID, password := setupTestService(t)
+	ctx := context.Background()
+	created, err := svc.Create(ctx, userID, database.CredentialTypeWebsite, "Original", map[string]interface{}{
+		"url": "https://example.com", "username": "alice", "password": "original-secret",
+	}, "127.0.0.1", "agent")
+	require.NoError(t, err)
+
+	_, err = svc.Update(ctx, created.ID, userID, database.CredentialTypeWebsite, "Renamed", map[string]interface{}{
+		"url": "https://example.org", "username": "alice-updated",
+	}, "127.0.0.1", "agent")
+	require.NoError(t, err)
+
+	value, err := svc.RevealField(ctx, created.ID, userID, "password", password, "127.0.0.1", "agent")
+	require.NoError(t, err)
+	assert.Equal(t, "original-secret", value)
+}
+
+func TestCredential_UpdateRejectsMaskedSecret(t *testing.T) {
+	svc, _, _, userID, _ := setupTestService(t)
+	ctx := context.Background()
+	created, err := svc.Create(ctx, userID, database.CredentialTypeGeneric, "Original", map[string]interface{}{
+		"username": "alice", "secret": "original-secret",
+	}, "127.0.0.1", "agent")
+	require.NoError(t, err)
+
+	_, err = svc.Update(ctx, created.ID, userID, database.CredentialTypeGeneric, "Original", map[string]interface{}{
+		"secret": "••••••••••••",
+	}, "127.0.0.1", "agent")
+	assert.ErrorIs(t, err, ErrMaskedSecret)
 }

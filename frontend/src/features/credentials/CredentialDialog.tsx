@@ -3,8 +3,8 @@ import { CredentialMetadata, CredentialType } from "@/lib/types";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
-import { X, Lock, ShieldCheck } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
+import { X, Lock } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 interface CredentialDialogProps {
@@ -23,6 +23,14 @@ const DB_ENGINES = [
   "MongoDB",
   "Other",
 ];
+
+const SECRET_FIELDS: Record<CredentialType, string[]> = {
+  website: ["password"],
+  application: ["password", "license_key"],
+  api: ["api_key", "api_secret"],
+  database: ["password"],
+  generic: ["secret"],
+};
 
 export const CredentialDialog: React.FC<CredentialDialogProps> = ({
   initialData,
@@ -43,7 +51,11 @@ export const CredentialDialog: React.FC<CredentialDialogProps> = ({
       setName(initialData.name);
       // Fetch details
       api.credentials.get(initialData.id).then((res) => {
-        setPayload(res.payload || {});
+        const editablePayload = { ...(res.payload || {}) };
+        for (const field of SECRET_FIELDS[initialData.type]) {
+          delete editablePayload[field];
+        }
+        setPayload(editablePayload);
       }).catch((err) => {
         setError(err.message);
       });
@@ -103,7 +115,9 @@ export const CredentialDialog: React.FC<CredentialDialogProps> = ({
                 {initialData ? "Edit Encrypted Credential" : "Store New Secret Credential"}
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Payload fields will be encrypted on the server with AES-256-GCM prior to storage.
+                {initialData
+                  ? "Leave secret fields blank to keep their current encrypted values."
+                  : "Payload fields are encrypted on the server with AES-256-GCM before storage."}
               </CardDescription>
             </div>
           </div>
@@ -173,6 +187,7 @@ export const CredentialDialog: React.FC<CredentialDialogProps> = ({
                     <label className="text-xs font-medium text-slate-300">Password</label>
                     <Input
                       type="password"
+                      aria-label="Password"
                       placeholder="••••••••"
                       value={payload.password || ""}
                       onChange={(e) => handleFieldChange("password", e.target.value)}

@@ -1,6 +1,5 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { RevealModal } from '../features/credentials/RevealModal';
 import { ToastProvider } from '../components/ui/Toast';
 import { api } from '../lib/api';
@@ -59,9 +58,11 @@ describe('Reveal Modal & 15-Second Auto-Remasking', () => {
     expect(screen.getByText(/Auto-remasking in 15s/)).toBeInTheDocument();
 
     // Advance timer by 15 seconds
-    act(() => {
-      vi.advanceTimersByTime(15000);
-    });
+    for (let second = 0; second < 15; second += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+    }
 
     // Invariant: Modal triggers onClose and resets
     expect(onClose).toHaveBeenCalled();

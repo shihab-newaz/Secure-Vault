@@ -65,10 +65,60 @@ var ValidDBEngines = map[string]bool{
 	"Other":                true,
 }
 
+var allowedFields = map[database.CredentialType]map[string]bool{
+	database.CredentialTypeWebsite:     {"url": true, "username": true, "password": true, "notes": true},
+	database.CredentialTypeApplication: {"username": true, "password": true, "license_key": true, "notes": true},
+	database.CredentialTypeAPI:         {"provider": true, "endpoint": true, "api_key": true, "api_secret": true, "notes": true},
+	database.CredentialTypeDatabase:    {"engine": true, "host": true, "port": true, "database_name": true, "username": true, "password": true, "ssl_mode": true, "notes": true},
+	database.CredentialTypeGeneric:     {"username": true, "secret": true, "notes": true},
+}
+
+var sensitiveFields = map[database.CredentialType]map[string]bool{
+	database.CredentialTypeWebsite:     {"password": true},
+	database.CredentialTypeApplication: {"password": true, "license_key": true},
+	database.CredentialTypeAPI:         {"api_key": true, "api_secret": true},
+	database.CredentialTypeDatabase:    {"password": true},
+	database.CredentialTypeGeneric:     {"secret": true},
+}
+
+func IsSensitiveField(credType database.CredentialType, field string) bool {
+	return sensitiveFields[credType][field]
+}
+
+func IsAllowedField(credType database.CredentialType, field string) bool {
+	return allowedFields[credType][field]
+}
+
 // ValidatePayload ensures credential fields adhere to type-specific constraints.
 func ValidatePayload(credType database.CredentialType, name string, payload map[string]interface{}) error {
 	if strings.TrimSpace(name) == "" {
 		return ErrMissingName
+	}
+	if len(name) > 255 {
+		return errors.New("credential name must be 255 characters or fewer")
+	}
+	fields, ok := allowedFields[credType]
+	if !ok {
+		return ErrInvalidCredentialType
+	}
+	for field, value := range payload {
+		if !fields[field] {
+			return fmt.Errorf("field %q is not allowed for credential type %q", field, credType)
+		}
+		if text, ok := value.(string); ok && len(text) > 10000 {
+			return fmt.Errorf("field %q exceeds maximum length", field)
+		}
+	}
+	hasSecret := false
+	for field := range sensitiveFields[credType] {
+		if value, exists := payload[field]; exists {
+			if text, ok := value.(string); ok && strings.TrimSpace(text) != "" {
+				hasSecret = true
+			}
+		}
+	}
+	if !hasSecret {
+		return ErrMissingSecretField
 	}
 
 	switch credType {

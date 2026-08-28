@@ -1,6 +1,7 @@
 package credential
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -24,7 +25,8 @@ type CreateCredentialRequest struct {
 }
 
 type CopyRequest struct {
-	Field string `json:"field" binding:"required"`
+	Field    string `json:"field" binding:"required"`
+	Password string `json:"password" binding:"required"`
 }
 
 type RevealRequest struct {
@@ -170,8 +172,12 @@ func (h *Handler) Copy(c *gin.Context) {
 		return
 	}
 
-	val, err := h.service.CopyField(c.Request.Context(), id, userID, req.Field, c.ClientIP(), c.Request.UserAgent())
+	val, err := h.service.CopyField(c.Request.Context(), id, userID, req.Field, req.Password, c.ClientIP(), c.Request.UserAgent())
 	if err != nil {
+		if errors.Is(err, ErrUnauthorized) {
+			middleware.RespondUnauthorized(c, "Password confirmation failed")
+			return
+		}
 		middleware.RespondNotFound(c, "Credential or requested field not found")
 		return
 	}

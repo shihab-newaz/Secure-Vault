@@ -106,10 +106,10 @@ export const api = {
       request<{ message: string }>(`/credentials/${id}`, {
         method: 'DELETE',
       }),
-    copy: (id: string, field: string) =>
+    copy: (id: string, field: string, password: string) =>
       request<{ value: string }>(`/credentials/${id}/copy`, {
         method: 'POST',
-        body: JSON.stringify({ field }),
+        body: JSON.stringify({ field, password }),
       }),
     reveal: (id: string, field: string, password: string) =>
       request<{ value: string }>(`/credentials/${id}/reveal`, {

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
-import { Lock, Eye, EyeOff, X, AlertCircle, Clock, Copy, Check } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
+import { Lock, EyeOff, X, AlertCircle, Clock, Copy, Check } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 interface RevealModalProps {
@@ -31,27 +31,16 @@ export const RevealModal: React.FC<RevealModalProps> = ({
 
   // 15-second auto-remasking timer
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-
-    if (revealedValue !== null) {
-      interval = setInterval(() => {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            // Timer expired: Wipe secret from state immediately
-            setRevealedValue(null);
-            onClose();
-            toast("Secret remasked automatically after 15s", "info");
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
+    if (revealedValue === null) return;
+    if (secondsLeft <= 0) {
+      setRevealedValue(null);
+      onClose();
+      toast("Secret remasked automatically after 15s", "info");
+      return;
     }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [revealedValue, onClose, toast]);
+    const timeout = window.setTimeout(() => setSecondsLeft((value) => value - 1), 1000);
+    return () => window.clearTimeout(timeout);
+  }, [revealedValue, secondsLeft, onClose, toast]);
 
   const handleReveal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +49,7 @@ export const RevealModal: React.FC<RevealModalProps> = ({
 
     try {
       const res = await api.credentials.reveal(credentialId, field, password);
+      setPassword("");
       setRevealedValue(res.value);
       setSecondsLeft(REVEAL_DURATION_SECONDS);
     } catch (err: any) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 
 var (
 	ErrUnauthorized = errors.New("unauthorized: incorrect password confirmation")
+	ErrMaskedSecret = errors.New("masked placeholder cannot be stored as a secret")
 )
 
 type CredentialResponse struct {
@@ -126,17 +128,39 @@ func (s *Service) GetMasked(ctx context.Context, id, userID uuid.UUID) (*Credent
 
 // Update re-encrypts updated payload with a new distinct nonce.
 func (s *Service) Update(ctx context.Context, id, userID uuid.UUID, credType database.CredentialType, name string, payload map[string]interface{}, ip, ua string) (*CredentialResponse, error) {
-	if err := ValidatePayload(credType, name, payload); err != nil {
-		return nil, err
-	}
-
 	// Verify credential exists and belongs to user
 	existing, err := s.store.GetCredentialForDecryption(ctx, id, userID)
 	if err != nil {
 		return nil, err
 	}
+	if existing.Type != credType {
+		return nil, ErrInvalidCredentialType
+	}
 
-	payloadBytes, err := json.Marshal(payload)
+	decrypted, err := s.cipher.Decrypt(existing.EncryptedPayload, existing.Nonce)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decrypt existing payload: %w", err)
+	}
+	merged := make(map[string]interface{})
+	if err := json.Unmarshal(decrypted, &merged); err != nil {
+		return nil, fmt.Errorf("failed to parse existing payload: %w", err)
+	}
+	for field, value := range payload {
+		if !IsAllowedField(credType, field) {
+			return nil, fmt.Errorf("field %q is not allowed", field)
+		}
+		if IsSensitiveField(credType, field) {
+			if text, ok := value.(string); ok && (strings.Contains(text, "••••") || strings.Contains(text, "â€¢")) {
+				return nil, ErrMaskedSecret
+			}
+		}
+		merged[field] = value
+	}
+	if err := ValidatePayload(credType, name, merged); err != nil {
+		return nil, err
+	}
+
+	payloadBytes, err := json.Marshal(merged)
 	if err != nil {
 		return nil, fmt.Errorf("failed to serialize payload: %w", err)
 	}
@@ -189,7 +213,19 @@ func (s *Service) Delete(ctx context.Context, id, userID uuid.UUID, ip, ua strin
 
 // CopyField decrypts and returns requested field for immediate clipboard transfer.
 // Records SECRET_COPIED audit event without logging the secret value.
-func (s *Service) CopyField(ctx context.Context, id, userID uuid.UUID, fieldName string, ip, ua string) (string, error) {
+func (s *Service) CopyField(ctx context.Context, id, userID uuid.UUID, fieldName, password string, ip, ua string) (string, error) {
+	user, err := s.store.GetUserByID(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	valid, err := auth.VerifyPassword(password, user.PasswordHash)
+	if err != nil || !valid {
+		_, _ = s.audit.Record(ctx, &userID, &id, audit.EventSecretCopyFailed, ip, ua, map[string]interface{}{
+			"reason": "invalid_password", "target_field": fieldName,
+		})
+		return "", ErrUnauthorized
+	}
+
 	cred, err := s.store.GetCredentialForDecryption(ctx, id, userID)
 	if err != nil {
 		return "", err
@@ -206,18 +242,20 @@ func (s *Service) CopyField(ctx context.Context, id, userID uuid.UUID, fieldName
 	}
 
 	fieldVal, ok := rawPayload[fieldName]
-	if !ok {
+	if !ok || !IsAllowedField(cred.Type, fieldName) {
 		return "", ErrFieldNotFound
 	}
 
 	valStr := fmt.Sprintf("%v", fieldVal)
 
 	// Audit secret copy event (WITHOUT the value)
-	s.audit.Record(ctx, &userID, &id, audit.EventSecretCopied, ip, ua, map[string]interface{}{
+	if _, err := s.audit.Record(ctx, &userID, &id, audit.EventSecretCopied, ip, ua, map[string]interface{}{
 		"credential_name": cred.Name,
 		"credential_type": string(cred.Type),
 		"field_copied":    fieldName,
-	})
+	}); err != nil {
+		return "", fmt.Errorf("failed to record disclosure audit event: %w", err)
+	}
 
 	return valStr, nil
 }
@@ -256,18 +294,20 @@ func (s *Service) RevealField(ctx context.Context, id, userID uuid.UUID, fieldNa
 	}
 
 	fieldVal, ok := rawPayload[fieldName]
-	if !ok {
+	if !ok || !IsAllowedField(cred.Type, fieldName) {
 		return "", ErrFieldNotFound
 	}
 
 	valStr := fmt.Sprintf("%v", fieldVal)
 
 	// Audit successful reveal event (WITHOUT secret value)
-	s.audit.Record(ctx, &userID, &id, audit.EventSecretRevealed, ip, ua, map[string]interface{}{
+	if _, err := s.audit.Record(ctx, &userID, &id, audit.EventSecretRevealed, ip, ua, map[string]interface{}{
 		"credential_name": cred.Name,
 		"credential_type": string(cred.Type),
 		"field_revealed":  fieldName,
-	})
+	}); err != nil {
+		return "", fmt.Errorf("failed to record disclosure audit event: %w", err)
+	}
 
 	return valStr, nil
 }

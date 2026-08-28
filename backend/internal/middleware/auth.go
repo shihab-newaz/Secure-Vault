@@ -62,10 +62,9 @@ func RequireAuth(store database.Store) gin.HandlerFunc {
 			return
 		}
 
-		// Refresh last active timestamp asynchronously
-		go func(sid string) {
-			_ = store.UpdateSessionActivity(c.Request.Context(), sid)
-		}(sess.ID)
+		// Best-effort activity refresh using the live request context. A goroutine
+		// would inherit a context that is cancelled as soon as the request ends.
+		_ = store.UpdateSessionActivity(c.Request.Context(), sess.ID)
 
 		// Set authenticated user context
 		c.Set(ContextUserIDKey, sess.UserID)

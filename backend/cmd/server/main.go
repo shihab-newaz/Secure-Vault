@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -28,6 +29,7 @@ func main() {
 	port := getEnv("PORT", "8080")
 	env := getEnv("ENVIRONMENT", "development")
 	isProduction := env == "production"
+	storageType := strings.ToLower(getEnv("STORAGE_MODE", "memory"))
 
 	if isProduction {
 		gin.SetMode(gin.ReleaseMode)
@@ -39,8 +41,8 @@ func main() {
 	var err error
 
 	if encKeyBase64 == "" {
-		if isProduction {
-			log.Fatal("FATAL: CREDENTIAL_ENCRYPTION_KEY environment variable must be set in production.")
+		if isProduction || storageType == "postgres" {
+			log.Fatal("FATAL: CREDENTIAL_ENCRYPTION_KEY must be set for production or persistent storage")
 		}
 		// In development, generate an ephemeral 32-byte key if not provided
 		log.Println("[WARN] CREDENTIAL_ENCRYPTION_KEY not set. Generating ephemeral 32-byte development key.")
@@ -56,36 +58,42 @@ func main() {
 		log.Fatalf("FATAL: Failed to initialize AES-256-GCM cipher engine: %v", err)
 	}
 
-	// 2. Initialize Database Store (PostgreSQL with graceful fallback to MemoryStore)
+	// 2. Initialize the explicitly selected storage backend.
 	var store database.Store
-	storageType := "memory"
 	dbURL := os.Getenv("DATABASE_URL")
 
-	if dbURL != "" {
+	if isProduction && storageType != "postgres" {
+		log.Fatal("FATAL: STORAGE_MODE must be postgres in production")
+	}
+
+	switch storageType {
+	case "postgres":
+		if dbURL == "" {
+			log.Fatal("FATAL: DATABASE_URL must be set when STORAGE_MODE=postgres")
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		pgStore, pgErr := database.NewPostgresStore(ctx, dbURL)
 		cancel()
 		if pgErr != nil {
-			log.Printf("[WARN] Could not connect to PostgreSQL (%v). Falling back to thread-safe in-memory store for development/demo.", pgErr)
-			store = database.NewMemoryStore()
-		} else {
-			// Run automigration
-			if err := pgStore.AutoMigrate(context.Background()); err != nil {
-				log.Printf("[WARN] AutoMigrate error: %v", err)
-			}
-			store = pgStore
-			storageType = "postgresql"
-			log.Println("[INFO] Connected to PostgreSQL successfully.")
+			log.Fatalf("FATAL: Could not connect to PostgreSQL: %v", pgErr)
 		}
-	} else {
-		log.Println("[INFO] DATABASE_URL not set. Running with thread-safe in-memory store.")
+		if err := pgStore.AutoMigrate(context.Background()); err != nil {
+			pgStore.Close()
+			log.Fatalf("FATAL: database migration failed: %v", err)
+		}
+		store = pgStore
+		log.Println("[INFO] Connected to PostgreSQL successfully.")
+	case "memory":
 		store = database.NewMemoryStore()
+		log.Println("[WARN] Running with volatile in-memory storage; data will be lost on restart.")
+	default:
+		log.Fatalf("FATAL: unsupported STORAGE_MODE %q (expected postgres or memory)", storageType)
 	}
 	defer store.Close()
 
 	// 3. Configure Cookie Security
 	cookieSecure := isProduction
-	if secStr := os.Getenv("COOKIE_SECURE"); secStr != "" {
+	if secStr := os.Getenv("COOKIE_SECURE"); secStr != "" && !isProduction {
 		cookieSecure = strings.ToLower(secStr) == "true"
 	}
 	cookieConfig := session.DefaultCookieConfig(cookieSecure)
@@ -103,9 +111,9 @@ func main() {
 	privacyHandler := privacy.NewHandler(store, auditService, cookieConfig)
 
 	// 6. Rate Limiters
-	loginLimiter := middleware.NewRateLimiter(10, 5*time.Minute)
-	revealLimiter := middleware.NewRateLimiter(5, 5*time.Minute)
-	recoveryLimiter := middleware.NewRateLimiter(3, 15*time.Minute)
+	loginLimiter := middleware.NewRateLimiter(getEnvInt("RATE_LIMIT_LOGIN_ATTEMPTS", 10), 5*time.Minute)
+	disclosureLimiter := middleware.NewRateLimiter(getEnvInt("RATE_LIMIT_DISCLOSURE_ATTEMPTS", 5), 5*time.Minute)
+	recoveryLimiter := middleware.NewRateLimiter(getEnvInt("RATE_LIMIT_RECOVERY_ATTEMPTS", 3), 15*time.Minute)
 
 	// 7. Setup Router and Middlewares
 	router := gin.New()
@@ -169,8 +177,8 @@ func main() {
 			creds.GET("/:id", credHandler.Get)
 			creds.PUT("/:id", credHandler.Update)
 			creds.DELETE("/:id", credHandler.Delete)
-			creds.POST("/:id/copy", credHandler.Copy)
-			creds.POST("/:id/reveal", revealLimiter.Handler("reveal"), credHandler.Reveal)
+			creds.POST("/:id/copy", disclosureLimiter.HandlerForUser("copy"), credHandler.Copy)
+			creds.POST("/:id/reveal", disclosureLimiter.HandlerForUser("reveal"), credHandler.Reveal)
 		}
 
 		// Protected Audit Log Endpoints
@@ -225,4 +233,16 @@ func getEnv(key, defaultVal string) string {
 		return val
 	}
 	return defaultVal
+}
+
+func getEnvInt(key string, defaultVal int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultVal
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 || parsed > 10000 {
+		log.Fatalf("FATAL: %s must be an integer between 1 and 10000", key)
+	}
+	return parsed
 }

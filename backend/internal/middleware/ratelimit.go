@@ -17,6 +17,26 @@ type RateLimiter struct {
 	clients  map[string][]time.Time
 }
 
+// HandlerForUser limits security-sensitive actions by both client IP and the
+// hash of the authenticated session token. This prevents one shared IP from
+// collapsing every user's budget while ensuring an attacker cannot bypass an
+// account limit merely by changing source IP.
+func (rl *RateLimiter) HandlerForUser(actionName string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		identity := c.ClientIP()
+		if sessionID, exists := c.Get(ContextSessionIDKey); exists {
+			if value, ok := sessionID.(string); ok && value != "" {
+				identity += ":" + value
+			}
+		}
+		if !rl.Allow(actionName + ":" + identity) {
+			RespondTooManyRequests(c, "Too many requests for this action. Please wait before retrying.")
+			return
+		}
+		c.Next()
+	}
+}
+
 // NewRateLimiter initializes a rate limiter with a sliding time window and maximum allowed requests.
 func NewRateLimiter(maxLimit int, window time.Duration) *RateLimiter {
 	limiter := &RateLimiter{

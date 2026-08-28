@@ -12,16 +12,16 @@ help:
 	@echo "  make lint          - Run linters and static analysis"
 
 up:
-	docker-compose up -d
+	docker compose up -d --build
 
 down:
-	docker-compose down
+	docker compose down
 
 test-backend:
 	cd backend && go test -v -race ./...
 
 test-frontend:
-	cd frontend && npm run test
+	cd frontend && npm run test:run
 
 test: test-backend test-frontend
 

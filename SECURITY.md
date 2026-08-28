@@ -1,57 +1,34 @@
 # Security Policy
 
-## Core Security Stance & Threat Assumption
+## Security boundary
 
-SecureVault is an open-source personal credential vault built to showcase security-conscious engineering practices, defensive API design, and cryptographic controls.
+SecureVault uses server-side application encryption with AES-256-GCM. The server holds `CREDENTIAL_ENCRYPTION_KEY` in process memory and decrypts authorized values on demand.
 
-> [!IMPORTANT]
-> **Server-Side Application Encryption Disclosure**:
-> SecureVault uses server-side envelope/application encryption with AES-256-GCM. 
-> **SecureVault is NOT a zero-knowledge vault.** The backend server holds the `CREDENTIAL_ENCRYPTION_KEY` in memory and performs decryption operations on behalf of authenticated, authorized users.
+> The server has decryption capability. SecureVault is not a zero-knowledge architecture.
 
-> [!NOTE]
-> **Compliance Alignment Statement**:
-> This project is designed with controls aligned to GDPR privacy principles, OWASP ASVS 5.0.0, and SOC 2 Trust Services Criteria. It is **not** certified or audited by accredited compliance bodies.
+A server, hosting-account, administrator, or simultaneous database-and-key compromise can expose plaintext credentials. See [the threat model](docs/threat-model.md) for mitigations and residual risks.
 
----
+## Implemented controls
 
-## Supported Versions
+- Credential payloads are encrypted before PostgreSQL persistence with AES-256-GCM and a fresh random 12-byte nonce.
+- Account passwords use Argon2id with per-password random salts.
+- Recovery codes are high-entropy random one-time values stored as SHA-256 digests. This is intentionally not described as password hashing.
+- Session tokens are random, stored server-side only as SHA-256 digests, and delivered in HttpOnly, SameSite cookies; production forces the Secure flag.
+- Credential routes require an authenticated session and constrain resource access by authenticated `user_id`.
+- List and normal detail responses contain metadata or masked values, never plaintext secrets or ciphertext.
+- Both Copy and View require server-side password re-authentication and are rate-limited.
+- Request logging excludes bodies and query strings. Audit callers use structured metadata without credential values.
 
-Only the current main release branch receives security patches.
+## Key management
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+No operational encryption key is provided by the repository. Supply a base64-encoded 32-byte key through deployment secret configuration. Persistent storage fails closed if the key is missing or invalid. Back up the key separately from the database; losing it makes stored credentials unrecoverable.
 
----
+The current design has one application key and no online key rotation. Key versioning and rotation remain documented limitations.
 
-## Reporting a Vulnerability
+## Compliance statement
 
-If you discover a security vulnerability within SecureVault, please adhere to responsible disclosure guidelines:
+SecureVault is designed using controls aligned with GDPR privacy principles, SOC 2 Trust Services Criteria, and OWASP guidance. It is not SOC 2 certified or attested, GDPR certified, or approved by a regulator.
 
-1. **Do not create a public GitHub issue.**
-2. Send an email describing the vulnerability, proof of concept, and affected version to: `security@securevault.local` (or file a private GitHub Security Advisory).
-3. Include the following details:
-   - Type of vulnerability (e.g., cryptographic flaw, rate-limit bypass, session fixation, disclosure in logs).
-   - Step-by-step reproduction instructions.
-   - Potential impact.
-   - Proposed remediation (if available).
+## Reporting a vulnerability
 
-### Response Timelines
-- **Initial acknowledgment**: Within 48 hours.
-- **Triage and assessment**: Within 5 business days.
-- **Fix release and coordinated disclosure**: Within 30 days.
-
----
-
-## Security Invariants
-
-The codebase enforces the following non-negotiable security invariants:
-
-1. **Zero Plaintext Secrets in Persistence**: No password, API key, token, or connection secret is ever stored unencrypted in PostgreSQL.
-2. **Distinct Nonces**: Every AES-256-GCM encryption generates a fresh 12-byte cryptographically secure random nonce (`crypto/rand`). Nonces are never reused.
-3. **No Secrets in Logs or Audit Trails**: Request logging and the immutable `audit_events` table explicitly strip and redact request bodies, credentials, tokens, and encryption keys.
-4. **Argon2id for Password Hashes**: Login passwords and recovery codes are hashed using Argon2id with memory-hard parameters (OWASP ASVS baseline). Passwords are never encrypted; they are only hashed.
-5. **Masked Secret Disclosure**: Secret values are never returned in list endpoints. The `Copy` flow extracts and copies values directly into the client clipboard without mounting into the visible DOM. The `Reveal` flow requires password re-authentication and triggers a 15-second auto-remasking timer.
-6. **Session Protections**: Authenticated sessions are issued via `HttpOnly`, `Secure`, `SameSite=Lax` cookies. Authentication tokens are never placed into `localStorage` or `sessionStorage`.
+Do not open a public issue for an undisclosed vulnerability. Use a private GitHub Security Advisory for this repository and include reproduction steps, impact, and affected version. No guaranteed commercial response SLA is offered for this portfolio project.

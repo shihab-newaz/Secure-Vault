@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	DefaultCookieName     = "sv_session"
+	DefaultCookieName      = "sv_session"
 	DefaultSessionTTL      = 24 * time.Hour
 	MaxSessionTTL          = 7 * 24 * time.Hour
 	SessionTokenByteLength = 32

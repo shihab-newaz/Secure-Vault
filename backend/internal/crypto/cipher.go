@@ -11,11 +11,11 @@ import (
 )
 
 var (
-	ErrInvalidKeyLength      = errors.New("encryption key must be exactly 32 bytes (AES-256)")
-	ErrCiphertextTooShort    = errors.New("ciphertext is too short or invalid")
-	ErrAuthenticationFailed  = errors.New("cipher: message authentication failed (data may be tampered or key is incorrect)")
-	ErrInvalidNonceLength    = errors.New("nonce must be 12 bytes for AES-GCM")
-	ErrEmptyPlaintext        = errors.New("plaintext cannot be empty")
+	ErrInvalidKeyLength     = errors.New("encryption key must be exactly 32 bytes (AES-256)")
+	ErrCiphertextTooShort   = errors.New("ciphertext is too short or invalid")
+	ErrAuthenticationFailed = errors.New("cipher: message authentication failed (data may be tampered or key is incorrect)")
+	ErrInvalidNonceLength   = errors.New("nonce must be 12 bytes for AES-GCM")
+	ErrEmptyPlaintext       = errors.New("plaintext cannot be empty")
 )
 
 // CipherEngine provides high-assurance AES-256-GCM encryption and decryption.

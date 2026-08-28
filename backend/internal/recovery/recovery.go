@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"github.com/google/uuid"
@@ -44,18 +45,17 @@ func NewService(store database.Store, audit *audit.Service) *Service {
 
 // GenerateCodeString creates a single formatted recovery code (e.g., K9F3-XP21-JD82).
 func GenerateCodeString() (string, error) {
-	bytes := make([]byte, 12)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", fmt.Errorf("failed to generate random bytes: %w", err)
-	}
-
 	var sb strings.Builder
-	for i, b := range bytes {
+	charsetSize := big.NewInt(int64(len(RecoveryCodeCharset)))
+	for i := 0; i < 12; i++ {
 		if i > 0 && i%4 == 0 {
 			sb.WriteRune('-')
 		}
-		charIndex := int(b) % len(RecoveryCodeCharset)
-		sb.WriteByte(RecoveryCodeCharset[charIndex])
+		index, err := rand.Int(rand.Reader, charsetSize)
+		if err != nil {
+			return "", fmt.Errorf("failed to generate recovery code: %w", err)
+		}
+		sb.WriteByte(RecoveryCodeCharset[index.Int64()])
 	}
 	return sb.String(), nil
 }

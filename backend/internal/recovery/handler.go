@@ -2,6 +2,7 @@ package recovery
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/securevault/securevault/backend/internal/middleware"
@@ -29,7 +30,7 @@ func (h *Handler) Recover(c *gin.Context) {
 		return
 	}
 
-	err := h.service.RecoverAccount(c.Request.Context(), req.Email, req.RecoveryCode, req.NewPassword, c.ClientIP(), c.Request.UserAgent())
+	err := h.service.RecoverAccount(c.Request.Context(), strings.ToLower(strings.TrimSpace(req.Email)), req.RecoveryCode, req.NewPassword, c.ClientIP(), c.Request.UserAgent())
 	if err != nil {
 		middleware.RespondBadRequest(c, "RECOVERY_FAILED", "Invalid recovery code or account email")
 		return

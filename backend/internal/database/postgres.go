@@ -64,11 +64,14 @@ func (s *PostgresStore) AutoMigrate(ctx context.Context) error {
 		id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 		email VARCHAR(255) NOT NULL UNIQUE,
 		password_hash TEXT NOT NULL,
+		singleton BOOLEAN NOT NULL DEFAULT TRUE,
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 		updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 	);
 
 	CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS singleton BOOLEAN NOT NULL DEFAULT TRUE;
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_users_single_owner ON users(singleton);
 
 	CREATE TABLE IF NOT EXISTS sessions (
 		id VARCHAR(64) PRIMARY KEY,

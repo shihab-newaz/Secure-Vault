@@ -63,13 +63,14 @@ func (h *Handler) Setup(c *gin.Context) {
 		return
 	}
 
+	normalizedEmail := strings.ToLower(strings.TrimSpace(req.Email))
 	passwordHash, err := HashPassword(req.Password, DefaultParams)
 	if err != nil {
 		middleware.RespondInternalError(c)
 		return
 	}
 
-	user, err := h.store.CreateUser(c.Request.Context(), req.Email, passwordHash)
+	user, err := h.store.CreateUser(c.Request.Context(), normalizedEmail, passwordHash)
 	if err != nil {
 		middleware.RespondInternalError(c)
 		return
@@ -78,17 +79,25 @@ func (h *Handler) Setup(c *gin.Context) {
 	// Generate 8 one-time recovery codes
 	codes, err := h.recovery.GenerateBatch(c.Request.Context(), user.ID)
 	if err != nil {
+		_ = h.store.DeleteUser(c.Request.Context(), user.ID)
 		middleware.RespondInternalError(c)
 		return
 	}
 
 	// Generate authenticated session
 	tokenPair, err := session.GenerateSessionToken()
-	if err == nil {
-		expiresAt := time.Now().UTC().Add(session.DefaultSessionTTL)
-		_, _ = h.store.CreateSession(c.Request.Context(), tokenPair.TokenHash, user.ID, c.ClientIP(), c.Request.UserAgent(), expiresAt)
-		session.SetSessionCookie(c.Writer, tokenPair.PlaintextToken, h.cookieConfig)
+	if err != nil {
+		_ = h.store.DeleteUser(c.Request.Context(), user.ID)
+		middleware.RespondInternalError(c)
+		return
 	}
+	expiresAt := time.Now().UTC().Add(session.DefaultSessionTTL)
+	if _, err = h.store.CreateSession(c.Request.Context(), tokenPair.TokenHash, user.ID, c.ClientIP(), c.Request.UserAgent(), expiresAt); err != nil {
+		_ = h.store.DeleteUser(c.Request.Context(), user.ID)
+		middleware.RespondInternalError(c)
+		return
+	}
+	session.SetSessionCookie(c.Writer, tokenPair.PlaintextToken, h.cookieConfig)
 
 	h.audit.Record(c.Request.Context(), &user.ID, nil, audit.EventLoginSuccess, c.ClientIP(), c.Request.UserAgent(), map[string]interface{}{
 		"action": "vault_initial_setup",
@@ -129,7 +138,7 @@ func (h *Handler) Login(c *gin.Context) {
 	user, err := h.store.GetUserByEmail(c.Request.Context(), normalizedEmail)
 	if err != nil {
 		// Constant-time mitigation: perform dummy verification
-		_, _ = VerifyPassword("dummy_password_constant_time", "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQxMjM0NTY$aGFzaDEyMzQ1Njc4OTA")
+		_, _ = HashPassword("dummy_password_constant_time", DefaultParams)
 		h.audit.Record(c.Request.Context(), nil, nil, audit.EventLoginFailed, c.ClientIP(), c.Request.UserAgent(), map[string]interface{}{
 			"email_attempt": normalizedEmail,
 		})
@@ -263,12 +272,22 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	}
 
 	// Invalidate other sessions
-	_ = h.store.DeleteUserSessions(c.Request.Context(), userID)
+	if err := h.store.DeleteUserSessions(c.Request.Context(), userID); err != nil {
+		middleware.RespondInternalError(c)
+		return
+	}
 
 	// Rotate and create fresh session for current client
-	tokenPair, _ := session.GenerateSessionToken()
+	tokenPair, err := session.GenerateSessionToken()
+	if err != nil {
+		middleware.RespondInternalError(c)
+		return
+	}
 	expiresAt := time.Now().UTC().Add(session.DefaultSessionTTL)
-	_, _ = h.store.CreateSession(c.Request.Context(), tokenPair.TokenHash, userID, c.ClientIP(), c.Request.UserAgent(), expiresAt)
+	if _, err := h.store.CreateSession(c.Request.Context(), tokenPair.TokenHash, userID, c.ClientIP(), c.Request.UserAgent(), expiresAt); err != nil {
+		middleware.RespondInternalError(c)
+		return
+	}
 	session.SetSessionCookie(c.Writer, tokenPair.PlaintextToken, h.cookieConfig)
 
 	h.audit.Record(c.Request.Context(), &userID, nil, audit.EventPasswordChanged, c.ClientIP(), c.Request.UserAgent(), nil)

@@ -6,11 +6,13 @@ CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
+    singleton BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_single_owner ON users(singleton);
 
 -- Sessions table (Server-side session store with token hashing)
 CREATE TABLE IF NOT EXISTS sessions (
@@ -47,14 +49,14 @@ CREATE INDEX IF NOT EXISTS idx_credentials_name ON credentials(name);
 CREATE TABLE IF NOT EXISTS recovery_codes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    code_hash TEXT NOT NULL, -- Argon2id hash of code
+    code_hash TEXT NOT NULL, -- SHA-256 digest of a high-entropy random one-time code
     used_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_recovery_codes_user_id ON recovery_codes(user_id);
 
--- Immutable audit events log
+-- Application audit events log. Database-role controls should enforce append-only access in production.
 -- Strict policy: secrets, plaintext passwords, tokens, and encryption keys must never be written to metadata.
 CREATE TABLE IF NOT EXISTS audit_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

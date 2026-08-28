@@ -119,6 +119,13 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 		return false, fmt.Errorf("invalid hash encoding: %w", err)
 	}
 	params.KeyLength = uint32(len(expectedHash))
+	if params.Memory < 8*1024 || params.Memory > 1024*1024 ||
+		params.Iterations < 1 || params.Iterations > 10 ||
+		params.Parallelism < 1 || params.Parallelism > 16 ||
+		len(salt) < 8 || len(salt) > 64 ||
+		params.KeyLength < 16 || params.KeyLength > 64 {
+		return false, ErrInvalidPasswordHash
+	}
 
 	computedHash := argon2.IDKey([]byte(password), salt, params.Iterations, params.Memory, params.Parallelism, params.KeyLength)
 

@@ -4,7 +4,7 @@ import { AuditEvent } from "@/lib/types";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { ShieldCheck, RefreshCw, AlertTriangle, Key, Terminal, Download } from "lucide-react";
+import { ShieldCheck, RefreshCw } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 
@@ -58,7 +58,7 @@ export const AuditLogTable: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            <CardTitle className="text-lg font-bold text-white">Immutable Security Audit Trail</CardTitle>
+            <CardTitle className="text-lg font-bold text-white">Security Audit Trail</CardTitle>
           </div>
           <CardDescription className="text-xs text-muted-foreground mt-1">
             Real-time record of security-critical actions, credential disclosures, and session authentications.

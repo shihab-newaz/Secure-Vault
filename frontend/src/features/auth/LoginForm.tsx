@@ -3,7 +3,7 @@ import { useAuth } from "./AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
-import { Shield, KeyRound, AlertCircle, ArrowRight, Lock } from "lucide-react";
+import { Shield, AlertCircle, ArrowRight, Lock } from "lucide-react";
 import { RecoveryModal } from "./RecoveryModal";
 
 export const LoginForm: React.FC = () => {
@@ -112,7 +112,7 @@ export const LoginForm: React.FC = () => {
         <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/40 text-center text-xs text-muted-foreground">
           <p className="flex items-center justify-center gap-1.5 text-slate-400">
             <Lock className="w-3.5 h-3.5 text-emerald-400/80" />
-            Protected by Argon2id & AES-256-GCM Envelope Encryption
+            Protected by Argon2id & AES-256-GCM Application Encryption
           </p>
         </CardFooter>
       </Card>

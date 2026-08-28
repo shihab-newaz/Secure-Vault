@@ -3,7 +3,7 @@ import { useAuth } from "./AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
-import { Shield, KeyRound, Copy, CheckCircle2, Download, AlertTriangle } from "lucide-react";
+import { Shield, KeyRound, Copy, Download, AlertTriangle } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 export const SetupForm: React.FC = () => {

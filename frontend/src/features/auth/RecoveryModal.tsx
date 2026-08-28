@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { KeyRound, X, AlertCircle } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 

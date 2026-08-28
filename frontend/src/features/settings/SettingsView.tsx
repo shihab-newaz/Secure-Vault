@@ -4,7 +4,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
-import { KeyRound, Download, Trash2, Shield, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { KeyRound, Download, Trash2, Shield, AlertTriangle } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 export const SettingsView: React.FC = () => {
@@ -113,7 +113,7 @@ export const SettingsView: React.FC = () => {
             <CardTitle className="text-base font-semibold text-white">Rotate Master Password</CardTitle>
           </div>
           <CardDescription className="text-xs text-muted-foreground">
-            Changing your master password will re-hash credentials with Argon2id and rotate all sessions.
+            Changing your master password re-hashes the account password with Argon2id and revokes all sessions.
           </CardDescription>
         </CardHeader>
         <CardContent>

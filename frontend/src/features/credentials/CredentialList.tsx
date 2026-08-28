@@ -5,7 +5,7 @@ import { CredentialCard } from "./CredentialCard";
 import { CredentialDialog } from "./CredentialDialog";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Plus, Search, ShieldAlert, KeyRound, Filter } from "lucide-react";
+import { Plus, Search, KeyRound } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 const FILTER_TYPES: { label: string; value: CredentialType | "all" }[] = [

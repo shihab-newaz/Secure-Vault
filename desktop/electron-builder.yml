@@ -1,0 +1,52 @@
+appId: com.securevault.desktop
+productName: SecureVault
+copyright: SecureVault portfolio project
+
+directories:
+  output: release
+  buildResources: assets
+
+asar: true
+files:
+  - src/**/*
+  - package.json
+
+# The Go sidecar and the built React UI ship outside the asar archive.
+extraResources:
+  - from: build/bin
+    to: bin
+  - from: ../frontend/dist
+    to: ui
+
+# Electron fuses flipped at package time to shrink the attack surface.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: false
+
+mac:
+  category: public.app-category.utilities
+  hardenedRuntime: true
+  target:
+    - dmg
+    - zip
+
+win:
+  target:
+    - nsis
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  category: Utility
+  target:
+    - AppImage
+    - deb

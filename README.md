@@ -20,6 +20,7 @@ The prioritized work and release gates are tracked in [docs/roadmap.md](docs/roa
 - `backend/`: Go HTTP API and persistence
 - `frontend/`: React/Vite client
 - `backend/migrations/`: PostgreSQL schema
+- `desktop/`: Electron desktop app (Go sidecar + local SQLite)
 - `.github/workflows/`: build, test, and security scanning
 
 ## Security model
@@ -45,11 +46,22 @@ openssl rand -base64 32
 
 Paste the generated value into `CREDENTIAL_ENCRYPTION_KEY` in the ignored `.env`, then run `docker compose up --build` and open `http://localhost:5173`. Never reuse the development database password or run the HTTP development configuration on a public network.
 
+## Desktop app
+
+SecureVault also runs as a single-user Electron desktop app with no Docker or PostgreSQL. The Go API runs as a loopback-only sidecar with a local SQLite file, and the encryption key is protected by the OS keychain.
+
+```bash
+cd desktop && npm ci && npm run dev
+```
+
+See [desktop/README.md](desktop/README.md) for the design, hardening, packaging, and backup notes, and [ADR 0002](docs/adr/0002-desktop-electron-sidecar.md) for the decision record.
+
 ## Verification
 
 ```bash
 cd backend && go test ./... && go vet ./...
 cd frontend && npm ci && npm run test:run && npm run build
+cd desktop && npm ci && npm run build:all && npm test
 ```
 
 ## Limitations

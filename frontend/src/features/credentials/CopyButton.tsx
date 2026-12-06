@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api } from "@/lib/api";
+import { scheduleClipboardClear } from "@/lib/desktop";
 import { Button } from "@/components/ui/Button";
 import { Copy, Check, Loader2, X } from "lucide-react";
 import { Input } from "@/components/ui/Input";
@@ -33,6 +34,7 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
     try {
       const res = await api.credentials.copy(credentialId, field, password);
       await navigator.clipboard.writeText(res.value);
+      scheduleClipboardClear();
       setCopied(true);
       setIsConfirming(false);
       toast(`${field.replace("_", " ").toUpperCase()} copied to clipboard`, "success");

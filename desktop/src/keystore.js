@@ -15,7 +15,28 @@ const path = require('node:path');
 const KEY_FILE = 'vault-key.bin';
 const DB_FILE = 'vault.db';
 
-class KeystoreError extends Error {}
+class KeystoreError extends Error {
+  /** @param {string} message @param {string} [code] */
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
+
+// What usually breaks unwrapping on each OS, and what the user can do about it.
+const UNWRAP_HINTS = {
+  darwin:
+    'macOS keeps this key in your login Keychain. Unsigned builds of SecureVault are treated as a new app ' +
+    'after every update, so macOS asks again. Quit, reopen SecureVault, and choose "Always Allow" when ' +
+    'macOS asks for your login password. If you chose "Deny", open Keychain Access and remove the ' +
+    'denial for "SecureVault Safe Storage".',
+  win32:
+    'Windows protects this key with your user account and the "Local State" file next to vault-key.bin. ' +
+    'If either was restored from a different backup, or comes from another PC or user, restore ' +
+    'vault.db, vault-key.bin and "Local State" together from the same backup.',
+  linux:
+    'Make sure the same keyring (GNOME Keyring or KWallet) that created the key is installed and unlocked.',
+};
 
 /**
  * @param {import('electron').SafeStorage} safeStorage
@@ -51,7 +72,11 @@ async function loadOrCreateVaultKey(safeStorage, dataDir, opts = {}) {
     try {
       unwrapped = await safeStorage.decryptStringAsync(fs.readFileSync(keyPath));
     } catch (err) {
-      throw new KeystoreError(`The vault key could not be unlocked by the OS keychain: ${err.message}`);
+      const hint = UNWRAP_HINTS[platform] ? `\n\n${UNWRAP_HINTS[platform]}` : '';
+      throw new KeystoreError(
+        `The vault key could not be unlocked by the OS keychain: ${err.message}${hint}`,
+        'UNWRAP_FAILED',
+      );
     }
     const key = unwrapped.result;
     if (Buffer.from(key, 'base64').length !== 32) {

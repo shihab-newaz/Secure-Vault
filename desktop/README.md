@@ -66,25 +66,74 @@ npm test           # unit tests + an integration test against the real sidecar
 ## Package
 
 ```bash
-npm run dist       # installers for the current OS in desktop/release/
-npm run dist:dir   # unpacked app only, faster for local checks
+npm run dist         # installers for the current OS in desktop/release/
+npm run dist:mac     # DMG + zip, separate Apple silicon (arm64) and Intel (x64) builds
+npm run dist:win     # NSIS installer (x64), per-user, lets you pick the folder
+npm run dist:linux   # AppImage + deb (x64)
+npm run dist:dir     # unpacked app only, faster for local checks
 ```
 
-`electron-builder` produces a DMG/zip on macOS, an NSIS installer on Windows, and an
-AppImage/deb on Linux. The Go sidecar is pure Go (`CGO_ENABLED=0`), so set `GOOS` and
-`GOARCH` for `npm run build:backend` when cross-building. Code signing and
-notarization are not configured yet.
+Build each OS's installers on that OS. The Go sidecar is pure Go (`CGO_ENABLED=0`) and
+cross-compiles anywhere, but macOS signing and DMGs need a Mac and the NSIS installer
+is most reliable on Windows.
+
+`scripts/build-backend.mjs` writes the sidecar to `build/bin/<os>-<arch>/` using
+electron-builder's names (`mac`, `win`, `linux` and `x64`, `arm64`), and
+`electron-builder.yml` picks the matching folder, so an Intel package can never ship
+the Apple silicon binary. Build other targets with
+`node scripts/build-backend.mjs --os mac --arch arm64,x64`.
+
+Where the sidecar ends up:
+
+| OS | Location in the installed app |
+| --- | --- |
+| macOS | `SecureVault.app/Contents/MacOS/securevault-server` (Apple expects helper executables there, so they are signed and notarized as code) |
+| Windows | `resources\bin\securevault-server.exe` |
+| Linux | `resources/bin/securevault-server` |
+
+On macOS the app uses minimal entitlements (`assets/entitlements.mac.plist`, JIT only)
+under the hardened runtime. App icons live in `assets/`.
+
+Builds are **not code signed yet**, and there is no auto-update. See
+[`docs/research/desktop-installers.md`](../docs/research/desktop-installers.md) for the
+signing and update plan.
+
+## Installing an unsigned build
+
+- **macOS 15 and later:** opening the app shows a warning that it cannot be verified.
+  Close it, open **System Settings > Privacy & Security**, scroll down, choose
+  **Open Anyway**, and confirm. Control-click > Open no longer skips the check.
+- **macOS Keychain prompt:** each new unsigned build looks like a different app to the
+  Keychain, so after an update macOS asks for your login password to let SecureVault
+  read "SecureVault Safe Storage". Choose **Always Allow**. If you choose Deny, the vault
+  will not open until you allow it (Keychain Access > the item > Access Control).
+- **Windows:** SmartScreen shows "Windows protected your PC". Choose **More info > Run
+  anyway**.
+- **Linux:** prefer the `.deb` on Ubuntu 24.04 and later. It installs an AppArmor profile
+  so the Chromium sandbox keeps working. The AppImage starts with `--no-sandbox` on
+  systems that restrict unprivileged user namespaces, which turns off the renderer
+  sandbox listed under Desktop hardening.
 
 ## Data and backup
 
-The vault lives in the OS user-data directory for "SecureVault":
+The vault lives in the OS user-data directory for "SecureVault"
+(`~/Library/Application Support/SecureVault` on macOS, `%APPDATA%\SecureVault` on
+Windows, `~/.config/SecureVault` on Linux):
 
 - `vault.db` (plus `-wal`/`-shm` while running): encrypted credential payloads and metadata
 - `vault-key.bin`: the encryption key, wrapped by the OS keychain
+- `Local State` (Windows): holds the DPAPI-protected key that unwraps `vault-key.bin`.
+  If it is lost or replaced, Electron silently makes a new one and the old
+  `vault-key.bin` can no longer be opened.
 
-Back up both. `vault-key.bin` can only be unwrapped by the same OS user account on the
-same machine, so a backup restored elsewhere will not open. Losing it makes the vault
-unreadable; the app refuses to create a new key while `vault.db` exists.
+Back up all of them together, with the app closed. `vault-key.bin` can only be
+unwrapped by the same OS user account on the same machine (and, on macOS, the same
+Keychain), so a backup restored elsewhere will not open. Losing it makes the vault
+unreadable; the app refuses to create a new key while `vault.db` exists. If unlocking
+fails, the error dialog explains the likely cause for your OS.
+
+Do not change `appId` or `productName` in `electron-builder.yml`: they decide the
+data directory and the Keychain item, so renaming would orphan existing vaults.
 
 ## Linux keyring
 

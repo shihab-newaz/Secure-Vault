@@ -4,6 +4,15 @@
   "version": "1.0.0",
   "private": true,
   "description": "SecureVault desktop app: Electron shell around the Go backend and React UI.",
+  "homepage": "https://github.com/shihab-newaz/Secure-Vault",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shihab-newaz/Secure-Vault.git"
+  },
+  "author": {
+    "name": "shihab-newaz",
+    "email": "81902478+shihab-newaz@users.noreply.github.com"
+  },
   "main": "src/main.js",
   "license": "UNLICENSED",
   "scripts": {
@@ -13,8 +22,11 @@
     "start": "electron .",
     "dev": "npm run build:all && electron .",
     "test": "node --test test/*.test.js",
-    "dist": "npm run build:all && electron-builder --publish never",
-    "dist:dir": "npm run build:all && electron-builder --dir --publish never"
+    "dist": "node -e \"require('node:child_process').execSync('npm run dist:' + ({ darwin: 'mac', win32: 'win' }[process.platform] || 'linux'), { stdio: 'inherit' })\"",
+    "dist:dir": "npm run build:all && electron-builder --dir --publish never",
+    "dist:mac": "node scripts/build-backend.mjs --os mac --arch arm64,x64 && npm run build:ui && electron-builder --mac --publish never",
+    "dist:win": "node scripts/build-backend.mjs --os win --arch x64 && npm run build:ui && electron-builder --win --publish never",
+    "dist:linux": "node scripts/build-backend.mjs --os linux --arch x64 && npm run build:ui && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "electron": "^45.6.1",

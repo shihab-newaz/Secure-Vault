@@ -11,10 +11,10 @@ files:
   - src/**/*
   - package.json
 
-# The Go sidecar and the built React UI ship outside the asar archive.
+# The built React UI ships outside the asar archive. The Go sidecar is added per
+# platform below, from build/bin/<os>-<arch>/ (see scripts/build-backend.mjs), so
+# each package carries the binary for its own CPU.
 extraResources:
-  - from: build/bin
-    to: bin
   - from: ../frontend/dist
     to: ui
 
@@ -32,13 +32,28 @@ electronFuses:
 mac:
   category: public.app-category.utilities
   hardenedRuntime: true
+  # Minimal entitlements (JIT only) instead of electron-builder's broad defaults.
+  entitlements: assets/entitlements.mac.plist
+  entitlementsInherit: assets/entitlements.mac.inherit.plist
+  # Apple expects helper executables in Contents/MacOS, not Contents/Resources.
+  extraFiles:
+    - from: build/bin/${os}-${arch}
+      to: MacOS
+  # Separate Intel and Apple silicon builds: a universal merge would need a lipo'd
+  # sidecar, which is not worth it yet.
   target:
-    - dmg
-    - zip
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
 
 win:
+  extraResources:
+    - from: build/bin/${os}-${arch}
+      to: bin
   target:
-    - nsis
+    - target: nsis
+      arch: [x64]
 
 nsis:
   oneClick: false
@@ -47,6 +62,11 @@ nsis:
 
 linux:
   category: Utility
+  extraResources:
+    - from: build/bin/${os}-${arch}
+      to: bin
   target:
-    - AppImage
-    - deb
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]

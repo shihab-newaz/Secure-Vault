@@ -11,9 +11,14 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 
-const { startBackend } = require('../src/backend');
+const { startBackend, sidecarPath } = require('../src/backend');
 
-const binary = path.join(__dirname, '..', 'build', 'bin', process.platform === 'win32' ? 'securevault-server.exe' : 'securevault-server');
+const binary = sidecarPath({
+  packaged: false,
+  platform: process.platform,
+  arch: process.arch,
+  desktopDir: path.join(__dirname, '..'),
+});
 const uiDir = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const haveBuild = fs.existsSync(binary) && fs.existsSync(path.join(uiDir, 'index.html'));
 
@@ -73,4 +78,24 @@ test('sidecar starts on loopback, serves UI + API, guards Host, and stops', { sk
 test('sidecar refuses to start without a key', { skip: !haveBuild && 'build the backend and UI first' }, async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-backend-'));
   await assert.rejects(startBackend({ binary, dbPath: path.join(dataDir, 'vault.db'), uiDir, key: '' }));
+});
+
+test('sidecar path: Contents/MacOS on packaged macOS, resources/bin elsewhere, per-arch in dev', () => {
+  const res = path.join('/Apps', 'SecureVault.app', 'Contents', 'Resources');
+  assert.equal(
+    sidecarPath({ packaged: true, platform: 'darwin', arch: 'arm64', resourcesPath: res, desktopDir: '/d' }),
+    path.join('/Apps', 'SecureVault.app', 'Contents', 'MacOS', 'securevault-server'),
+  );
+  assert.equal(
+    sidecarPath({ packaged: true, platform: 'win32', arch: 'x64', resourcesPath: '/r', desktopDir: '/d' }),
+    path.join('/r', 'bin', 'securevault-server.exe'),
+  );
+  assert.equal(
+    sidecarPath({ packaged: true, platform: 'linux', arch: 'x64', resourcesPath: '/r', desktopDir: '/d' }),
+    path.join('/r', 'bin', 'securevault-server'),
+  );
+  assert.equal(
+    sidecarPath({ packaged: false, platform: 'darwin', arch: 'x64', desktopDir: '/d' }),
+    path.join('/d', 'build', 'bin', 'mac-x64', 'securevault-server'),
+  );
 });

@@ -1,0 +1,67 @@
+name: Desktop CI
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'desktop/**'
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'desktop/**'
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Sidecar integration & shell tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            desktop/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Build sidecar and UI
+        run: npm run build:all
+
+      - name: Run tests
+        run: npm test
+
+      - name: Package unpacked app
+        run: npx electron-builder --dir --publish never
+        env:
+          # No signing identities in CI; build unsigned.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'

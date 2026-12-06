@@ -37,3 +37,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Desktop (Electron) build output
+desktop/build/
+desktop/release/

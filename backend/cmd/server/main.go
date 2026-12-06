@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -30,18 +31,27 @@ func main() {
 	env := getEnv("ENVIRONMENT", "development")
 	isProduction := env == "production"
 	storageType := strings.ToLower(getEnv("STORAGE_MODE", "memory"))
+	desktop := loadDesktopConfig()
+	if desktop.Enabled {
+		// The desktop shell picks a free loopback port unless told otherwise.
+		port = getEnv("PORT", "0")
+		env = "desktop"
+		storageType = "sqlite"
+	}
 
-	if isProduction {
+	if isProduction || desktop.Enabled {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
 	// 1. Initialize Application Cryptography Key
-	encKeyBase64 := os.Getenv("CREDENTIAL_ENCRYPTION_KEY")
+	encKeyBase64, err := readEncryptionKey()
+	if err != nil {
+		log.Fatalf("FATAL: %v", err)
+	}
 	var cipherEngine *crypto.CipherEngine
-	var err error
 
 	if encKeyBase64 == "" {
-		if isProduction || storageType == "postgres" {
+		if isProduction || storageType == "postgres" || storageType == "sqlite" {
 			log.Fatal("FATAL: CREDENTIAL_ENCRYPTION_KEY must be set for production or persistent storage")
 		}
 		// In development, generate an ephemeral 32-byte key if not provided
@@ -83,17 +93,34 @@ func main() {
 		}
 		store = pgStore
 		log.Println("[INFO] Connected to PostgreSQL successfully.")
+	case "sqlite":
+		sqlitePath := os.Getenv("SQLITE_PATH")
+		if sqlitePath == "" {
+			log.Fatal("FATAL: SQLITE_PATH must be set when STORAGE_MODE=sqlite")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		sqliteStore, sqlErr := database.NewSQLiteStore(ctx, sqlitePath)
+		cancel()
+		if sqlErr != nil {
+			log.Fatalf("FATAL: Could not open SQLite database: %v", sqlErr)
+		}
+		if err := sqliteStore.AutoMigrate(context.Background()); err != nil {
+			sqliteStore.Close()
+			log.Fatalf("FATAL: database migration failed: %v", err)
+		}
+		store = sqliteStore
+		log.Println("[INFO] Opened local SQLite vault database.")
 	case "memory":
 		store = database.NewMemoryStore()
 		log.Println("[WARN] Running with volatile in-memory storage; data will be lost on restart.")
 	default:
-		log.Fatalf("FATAL: unsupported STORAGE_MODE %q (expected postgres or memory)", storageType)
+		log.Fatalf("FATAL: unsupported STORAGE_MODE %q (expected postgres, sqlite or memory)", storageType)
 	}
 	defer store.Close()
 
 	// 3. Configure Cookie Security
 	cookieSecure := isProduction
-	if secStr := os.Getenv("COOKIE_SECURE"); secStr != "" && !isProduction {
+	if secStr := os.Getenv("COOKIE_SECURE"); secStr != "" && !isProduction && !desktop.Enabled {
 		cookieSecure = strings.ToLower(secStr) == "true"
 	}
 	cookieConfig := session.DefaultCookieConfig(cookieSecure)
@@ -120,6 +147,11 @@ func main() {
 	if err := router.SetTrustedProxies(nil); err != nil {
 		log.Fatalf("FATAL: failed to configure trusted proxies: %v", err)
 	}
+	if desktop.Enabled {
+		// Reject requests whose Host is not our loopback listener (DNS-rebinding defence).
+		// The allowed host is filled in once the listener has its port.
+		router.Use(middleware.HostGuard(desktop.allowedHost))
+	}
 	router.Use(middleware.RequestLogger())
 	router.Use(middleware.PanicRecovery())
 	router.Use(middleware.SecurityHeaders(isProduction))
@@ -127,6 +159,11 @@ func main() {
 	// CORS Setup
 	allowedOriginsEnv := getEnv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000")
 	allowedOrigins := strings.Split(allowedOriginsEnv, ",")
+	if desktop.Enabled {
+		// The desktop UI is served same-origin, so no cross-origin access is granted.
+		// gin-contrib/cors rejects an empty list, so use an origin no browser can send.
+		allowedOrigins = []string{"http://securevault.invalid"}
+	}
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     allowedOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
@@ -200,25 +237,46 @@ func main() {
 		}
 	}
 
+	if desktop.Enabled && desktop.StaticDir != "" {
+		if err := mountStaticUI(router, desktop.StaticDir); err != nil {
+			log.Fatalf("FATAL: %v", err)
+		}
+	}
+
 	// 8. Graceful Server Start and Shutdown
+	bindAddr := getEnv("BIND_ADDRESS", "")
+	if desktop.Enabled {
+		bindAddr = "127.0.0.1"
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(bindAddr, port))
+	if err != nil {
+		log.Fatalf("FATAL: failed to listen: %v", err)
+	}
 	srv := &http.Server{
-		Addr:         ":" + port,
 		Handler:      router,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
+	if desktop.Enabled {
+		desktop.allowedHost.Store(listener.Addr().String())
+	}
+
 	go func() {
-		log.Printf("[INFO] SecureVault Backend started on port %s (%s mode, storage: %s)\n", port, env, storageType)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Server ListenAndServe error: %v", err)
+		log.Printf("[INFO] SecureVault Backend started on %s (%s mode, storage: %s)\n", listener.Addr(), env, storageType)
+		if err := srv.Serve(listener); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server Serve error: %v", err)
 		}
 	}()
 
 	// Listen for interrupt signals
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	if desktop.Enabled {
+		announceDesktopReady(listener.Addr().String())
+		go exitWhenParentGone(quit)
+	}
 	<-quit
 
 	log.Println("[INFO] Shutting down SecureVault gracefully...")

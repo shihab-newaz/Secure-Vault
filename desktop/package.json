@@ -1,0 +1,26 @@
+{
+  "name": "securevault-desktop",
+  "productName": "SecureVault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SecureVault desktop app: Electron shell around the Go backend and React UI.",
+  "main": "src/main.js",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:backend": "node scripts/build-backend.mjs",
+    "build:ui": "npm --prefix ../frontend ci && npm --prefix ../frontend run build",
+    "build:all": "npm run build:backend && npm run build:ui",
+    "start": "electron .",
+    "dev": "npm run build:all && electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "npm run build:all && electron-builder --publish never",
+    "dist:dir": "npm run build:all && electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.1.3"
+  }
+}

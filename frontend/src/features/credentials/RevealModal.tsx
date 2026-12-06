@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api } from "@/lib/api";
+import { scheduleClipboardClear } from "@/lib/desktop";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
@@ -61,7 +62,7 @@ export const RevealModal: React.FC<RevealModalProps> = ({
 
   const handleCopyRevealed = () => {
     if (!revealedValue) return;
-    navigator.clipboard.writeText(revealedValue);
+    navigator.clipboard.writeText(revealedValue).then(scheduleClipboardClear, () => undefined);
     setCopied(true);
     toast("Copied to clipboard", "success");
     setTimeout(() => setCopied(false), 2000);

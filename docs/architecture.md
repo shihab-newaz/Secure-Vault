@@ -22,4 +22,8 @@ flowchart LR
 
 Creation validates and encrypts a credential payload. Listing selects metadata only. Editing decrypts the owned record, merges explicitly supplied fields, validates, and re-encrypts with a new nonce. Copy/View verify the account password before decrypting one field.
 
+## Desktop deployment
+
+The Electron build (`desktop/`) runs the same Go process as a child of Electron with `DESKTOP_MODE=true`: it binds to `127.0.0.1` on a random port, stores data in SQLite, serves the React build on the same origin, rejects requests with a foreign `Host` header, and reads its key from stdin. Electron keeps the key wrapped by the OS keychain. See [ADR 0002](adr/0002-desktop-electron-sidecar.md).
+
 There are no microservices, brokers, caches, or distributed rate limits. The process-local limiter and single application instance are explicit constraints.

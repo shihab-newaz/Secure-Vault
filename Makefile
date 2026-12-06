@@ -38,7 +38,7 @@ desktop-dist:
 	cd desktop && npm run dist
 
 build:
-	cd backend && go build -o bin/server cmd/server/main.go
+	cd backend && go build -o bin/server ./cmd/server
 	cd frontend && npm run build
 
 lint:

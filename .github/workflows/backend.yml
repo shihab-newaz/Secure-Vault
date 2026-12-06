@@ -45,4 +45,4 @@ jobs:
         run: go test -v -race -coverprofile=coverage.out ./...
 
       - name: Build Binary
-        run: go build -v -o bin/server cmd/server/main.go
+        run: go build -v -o bin/server ./cmd/server

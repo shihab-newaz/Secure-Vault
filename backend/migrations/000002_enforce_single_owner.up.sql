@@ -1,4 +1,0 @@
-ALTER TABLE users
-    ADD COLUMN IF NOT EXISTS singleton BOOLEAN NOT NULL DEFAULT TRUE;
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_single_owner ON users(singleton);

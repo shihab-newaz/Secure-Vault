@@ -1,5 +1,0 @@
-DROP TABLE IF EXISTS audit_events;
-DROP TABLE IF EXISTS recovery_codes;
-DROP TABLE IF EXISTS credentials;
-DROP TABLE IF EXISTS sessions;
-DROP TABLE IF EXISTS users;

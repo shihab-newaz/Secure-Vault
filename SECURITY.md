@@ -1,34 +1,34 @@
-# Security Policy
+# Security
 
-## Security boundary
+## What SecureVault protects against
 
-SecureVault uses server-side application encryption with AES-256-GCM. The server holds `CREDENTIAL_ENCRYPTION_KEY` in process memory and decrypts authorized values on demand.
+| Threat | Protected? | How |
+| --- | --- | --- |
+| Someone copies the vault file or a backup | Yes, if the master password is strong | Every credential, including its name, is encrypted with AES-256-GCM. The key is wrapped by scrypt from the master password (128 MiB per guess). |
+| Someone tampers with the vault file | Detected | GCM authenticates every row and binds it to its row id and vault id. Swapped or edited rows fail to decrypt. Key-derivation settings in the file are bounds-checked, so they cannot be lowered to make guessing cheap. |
+| Someone uses the computer while the vault is unlocked | Partly | Auto-lock after 5 idle minutes, on screen lock, on sleep and on quit. Reveal and Copy do not ask for the password again; the auto-lock is the defence. |
+| A web page or network attacker | Yes | The app opens no port and makes no network requests. The UI loads only from `app://securevault`, with a strict CSP, sandboxing and context isolation. Navigation and new windows are blocked. |
+| A bug in the UI (renderer) | Limited | The UI holds no keys. It reaches the vault only through the preload bridge, which checks each call's sender and argument shape. A compromised UI could still ask to reveal secrets while the vault is unlocked. |
+| Malware running as your user | **No** | It can read memory, log keystrokes, or read the clipboard. No password manager can fully defend against this. |
+| A forgotten master password | Recovery codes only | Each of the 8 codes unlocks the vault once. Without the password or a code, the vault cannot be opened, by design. |
 
-> The server has decryption capability. SecureVault is not a zero-knowledge architecture.
+## Details
 
-A server, hosting-account, administrator, or simultaneous database-and-key compromise can expose plaintext credentials. See [the threat model](docs/threat-model.md) for mitigations and residual risks.
+- **Vault key:** 32 random bytes, generated when the vault is created. It never changes; changing the master password re-wraps it.
+- **Key slots:** one for the master password (scrypt N=2^17, r=8, p=1) and one per recovery code (scrypt N=2^15, r=8, p=1). Recovery codes are 16 characters from a 32-letter alphabet, 80 bits of randomness, so the lighter work factor is still far out of reach. A used code's slot is deleted.
+- **Ciphertext format:** version byte, 12-byte random IV, ciphertext, 16-byte tag. The authenticated context names the purpose and row, so a value cannot be moved to another row.
+- **On disk:** one SQLite file with owner-only permissions (on macOS and Linux) and `secure_delete` on. Only the activity log is stored unencrypted, because failed unlocks must be recorded while the vault is locked. It holds event types, times and credential ids, never names or values.
+- **In memory:** the vault key is wiped on lock. JavaScript strings, such as a password you typed or a revealed value, cannot be wiped reliably and live until garbage collection.
+- **Clipboard:** copied values are cleared after 30 seconds if the clipboard still holds them. Clipboard history tools (such as Windows clipboard history) may keep their own copy.
+- **Electron hardening:** sandboxed renderer, context isolation, no Node integration, no web permissions granted, DevTools disabled in packaged builds, and fuses that disable `RunAsNode`, `NODE_OPTIONS` and `--inspect`, enable asar integrity, and load the app only from its asar.
 
-## Implemented controls
+## Known limits
 
-- Credential payloads are encrypted before PostgreSQL persistence with AES-256-GCM and a fresh random 12-byte nonce.
-- Account passwords use Argon2id with per-password random salts.
-- Recovery codes are high-entropy random one-time values stored as SHA-256 digests. This is intentionally not described as password hashing.
-- Session tokens are random, stored server-side only as SHA-256 digests, and delivered in HttpOnly, SameSite cookies; production forces the Secure flag.
-- Credential routes require an authenticated session and constrain resource access by authenticated `user_id`.
-- List and normal detail responses contain metadata or masked values, never plaintext secrets or ciphertext.
-- Both Copy and View require server-side password re-authentication and are rate-limited.
-- Request logging excludes bodies and query strings. Audit callers use structured metadata without credential values.
-
-## Key management
-
-No operational encryption key is provided by the repository. Supply a base64-encoded 32-byte key through deployment secret configuration. Persistent storage fails closed if the key is missing or invalid. Back up the key separately from the database; losing it makes stored credentials unrecoverable.
-
-The current design has one application key and no online key rotation. Key versioning and rotation remain documented limitations.
-
-## Compliance statement
-
-SecureVault is designed using controls aligned with GDPR privacy principles, SOC 2 Trust Services Criteria, and OWASP guidance. It is not SOC 2 certified or attested, GDPR certified, or approved by a regulator.
+- Not independently audited.
+- Unsigned builds: your OS cannot confirm the app came from this project.
+- No key rotation: the vault key is fixed for the life of the vault.
+- A backup opens with the master password that was current when it was saved. Changing the password does not change existing backups.
 
 ## Reporting a vulnerability
 
-Do not open a public issue for an undisclosed vulnerability. Use a private GitHub Security Advisory for this repository and include reproduction steps, impact, and affected version. No guaranteed commercial response SLA is offered for this portfolio project.
+Please do not open a public issue. Use a private GitHub Security Advisory on this repository, with steps to reproduce, the impact and the version.

@@ -1,0 +1,54 @@
+appId: com.securevault.desktop
+productName: SecureVault
+copyright: SecureVault contributors
+
+directories:
+  output: release
+  buildResources: assets
+
+asar: true
+files:
+  - dist/**/*
+  - package.json
+
+# Electron fuses flipped at package time to shrink the attack surface.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: false
+
+mac:
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  # Minimal entitlements (JIT only) instead of electron-builder's broad defaults.
+  entitlements: assets/entitlements.mac.plist
+  entitlementsInherit: assets/entitlements.mac.inherit.plist
+  # No native code ships, so one universal build covers Intel and Apple silicon.
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  category: Utility
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]

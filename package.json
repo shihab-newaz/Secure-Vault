@@ -1,0 +1,45 @@
+{
+  "name": "securevault",
+  "productName": "SecureVault",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An offline password manager for developers.",
+  "homepage": "https://github.com/shihab-newaz/Secure-Vault",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shihab-newaz/Secure-Vault.git"
+  },
+  "author": {
+    "name": "shihab-newaz",
+    "email": "81902478+shihab-newaz@users.noreply.github.com"
+  },
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:dir": "npm run build && electron-builder --dir --publish never"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.3"
+  }
+}

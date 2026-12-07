@@ -1,5 +1,7 @@
 # Desktop installers, signing, and updates for SecureVault
 
+> **Note (2026-12-08):** this research predates the rewrite. The Go sidecar and the `safeStorage` key are gone ([ADR 0001](../adr/0001-vault-in-electron-main-process.md), [ADR 0002](../adr/0002-password-derived-vault-key.md)), so the sections on signing and placing the sidecar, per-architecture macOS builds and backing up `Local State` no longer apply. The advice on electron-builder, Windows and macOS signing, Linux formats and auto-update still holds.
+
 Research date: 2026-12-06. Scope: the Electron app in `desktop/` (Electron 45.6.1, electron-builder 26.18.x, Go sidecar built with `CGO_ENABLED=0`, vault key wrapped by `safeStorage`). Every claim links to a primary source. Items marked **unverified** could not be confirmed from a primary source. Prices show the date they were checked.
 
 ## Summary and recommendation

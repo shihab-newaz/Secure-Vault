@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, safeStorage, session } = require('electron');
 
-const { startBackend } = require('./backend');
+const { startBackend, sidecarPath } = require('./backend');
 const { loadOrCreateVaultKey, KeystoreError, DB_FILE } = require('./keystore');
 const { hardenSession, hardenWebContents, isAppUrl } = require('./security');
 
@@ -30,8 +30,13 @@ function resourcePath(...parts) {
 }
 
 function backendBinary() {
-  const name = process.platform === 'win32' ? 'securevault-server.exe' : 'securevault-server';
-  return app.isPackaged ? resourcePath('bin', name) : path.join(__dirname, '..', 'build', 'bin', name);
+  return sidecarPath({
+    packaged: app.isPackaged,
+    platform: process.platform,
+    arch: process.arch,
+    resourcesPath: process.resourcesPath,
+    desktopDir: path.join(__dirname, '..'),
+  });
 }
 
 function uiDir() {

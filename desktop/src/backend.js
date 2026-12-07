@@ -3,6 +3,7 @@
 // Starts and stops the Go API as a child process bound to 127.0.0.1.
 
 const { spawn } = require('node:child_process');
+const path = require('node:path');
 const readline = require('node:readline');
 
 const READY_PREFIX = 'SECUREVAULT_READY ';
@@ -10,6 +11,25 @@ const START_TIMEOUT_MS = 20_000;
 
 // Only pass through what the Go runtime needs; never leak the parent's secrets.
 const PASSTHROUGH_ENV = ['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'TMPDIR', 'TEMP', 'TMP', 'LANG'];
+
+const OS_NAMES = { darwin: 'mac', win32: 'win', linux: 'linux' };
+
+/**
+ * Where the sidecar executable lives.
+ *
+ * Packaged macOS apps keep it in Contents/MacOS, where Apple expects helper
+ * executables so they are signed and notarized as code. Windows and Linux keep it
+ * in resources/bin. Unpackaged runs use desktop/build/bin/<os>-<arch>/, written by
+ * scripts/build-backend.mjs.
+ *
+ * @param {{ packaged: boolean, platform: string, arch: string, resourcesPath?: string, desktopDir: string }} opts
+ */
+function sidecarPath({ packaged, platform, arch, resourcesPath, desktopDir }) {
+  const name = platform === 'win32' ? 'securevault-server.exe' : 'securevault-server';
+  if (!packaged) return path.join(desktopDir, 'build', 'bin', `${OS_NAMES[platform]}-${arch}`, name);
+  if (platform === 'darwin') return path.join(resourcesPath, '..', 'MacOS', name);
+  return path.join(resourcesPath, 'bin', name);
+}
 
 /**
  * @param {{ binary: string, dbPath: string, uiDir: string, key: string, log?: (line: string) => void }} opts
@@ -97,4 +117,4 @@ function stopBackend(child) {
   });
 }
 
-module.exports = { startBackend, READY_PREFIX };
+module.exports = { startBackend, sidecarPath, READY_PREFIX };

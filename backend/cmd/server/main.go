@@ -51,7 +51,7 @@ func main() {
 	var cipherEngine *crypto.CipherEngine
 
 	if encKeyBase64 == "" {
-		if isProduction || storageType == "postgres" || storageType == "sqlite" {
+		if isProduction || storageType == "sqlite" {
 			log.Fatal("FATAL: CREDENTIAL_ENCRYPTION_KEY must be set for production or persistent storage")
 		}
 		// In development, generate an ephemeral 32-byte key if not provided
@@ -70,29 +70,12 @@ func main() {
 
 	// 2. Initialize the explicitly selected storage backend.
 	var store database.Store
-	dbURL := os.Getenv("DATABASE_URL")
 
-	if isProduction && storageType != "postgres" {
-		log.Fatal("FATAL: STORAGE_MODE must be postgres in production")
+	if isProduction && storageType != "sqlite" {
+		log.Fatal("FATAL: STORAGE_MODE must be sqlite in production")
 	}
 
 	switch storageType {
-	case "postgres":
-		if dbURL == "" {
-			log.Fatal("FATAL: DATABASE_URL must be set when STORAGE_MODE=postgres")
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		pgStore, pgErr := database.NewPostgresStore(ctx, dbURL)
-		cancel()
-		if pgErr != nil {
-			log.Fatalf("FATAL: Could not connect to PostgreSQL: %v", pgErr)
-		}
-		if err := pgStore.AutoMigrate(context.Background()); err != nil {
-			pgStore.Close()
-			log.Fatalf("FATAL: database migration failed: %v", err)
-		}
-		store = pgStore
-		log.Println("[INFO] Connected to PostgreSQL successfully.")
 	case "sqlite":
 		sqlitePath := os.Getenv("SQLITE_PATH")
 		if sqlitePath == "" {
@@ -114,7 +97,7 @@ func main() {
 		store = database.NewMemoryStore()
 		log.Println("[WARN] Running with volatile in-memory storage; data will be lost on restart.")
 	default:
-		log.Fatalf("FATAL: unsupported STORAGE_MODE %q (expected postgres, sqlite or memory)", storageType)
+		log.Fatalf("FATAL: unsupported STORAGE_MODE %q (expected sqlite or memory)", storageType)
 	}
 	defer store.Close()
 

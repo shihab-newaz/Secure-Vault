@@ -58,3 +58,15 @@ test('rejects a key file the keychain cannot unwrap', async () => {
   fs.writeFileSync(path.join(dir, KEY_FILE), 'garbage');
   await assert.rejects(() => loadOrCreateVaultKey(fakeSafeStorage(), dir, { platform: 'linux' }), KeystoreError);
 });
+
+test('an unwrap failure explains the likely cause for each OS', async () => {
+  const cases = { darwin: /Always Allow/, win32: /Local State/, linux: /keyring/ };
+  for (const [platform, hint] of Object.entries(cases)) {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, KEY_FILE), 'garbage');
+    await assert.rejects(
+      () => loadOrCreateVaultKey(fakeSafeStorage(), dir, { platform }),
+      (err) => err instanceof KeystoreError && err.code === 'UNWRAP_FAILED' && hint.test(err.message),
+    );
+  }
+});

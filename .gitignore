@@ -1,4 +1,4 @@
-# Environment and Secrets
+# Environment and secrets
 .env
 .env.local
 .env.*.local
@@ -6,38 +6,27 @@
 *.key
 *.cert
 
-# Binaries & Build Output
-backend/bin/
-backend/tmp/
-frontend/dist/
-frontend/dist-ssr/
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
+# Vaults and backups never belong in the repository
+*.securevault
 
 # Dependencies
 node_modules/
-backend/vendor/
+
+# Build output
+dist/
+release/
 
 # Logs
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
-# Database & OS
-postgres_data/
+# OS and editors
 .DS_Store
 Thumbs.db
-
-# IDE & Editor
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# Desktop (Electron) build output
-desktop/build/
-desktop/release/
+# Claude Code worktrees
+.claude/

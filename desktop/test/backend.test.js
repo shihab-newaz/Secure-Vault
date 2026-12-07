@@ -1,7 +1,8 @@
 'use strict';
 
-// Integration test against the real Go sidecar. Run `npm run build:backend` and
-// `npm run build:ui` first; the test is skipped when the binary is missing.
+// Tests for the sidecar launcher. The integration tests run against the real Go
+// sidecar: run `npm run build:backend` and `npm run build:ui` first, or they are
+// skipped. The sidecar path test needs no build.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

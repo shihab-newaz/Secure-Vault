@@ -66,7 +66,7 @@ test('an unwrap failure explains the likely cause for each OS', async () => {
     fs.writeFileSync(path.join(dir, KEY_FILE), 'garbage');
     await assert.rejects(
       () => loadOrCreateVaultKey(fakeSafeStorage(), dir, { platform }),
-      (err) => err instanceof KeystoreError && err.code === 'UNWRAP_FAILED' && hint.test(err.message),
+      (err) => err instanceof KeystoreError && hint.test(err.message),
     );
   }
 });

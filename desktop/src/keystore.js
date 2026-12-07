@@ -15,13 +15,7 @@ const path = require('node:path');
 const KEY_FILE = 'vault-key.bin';
 const DB_FILE = 'vault.db';
 
-class KeystoreError extends Error {
-  /** @param {string} message @param {string} [code] */
-  constructor(message, code) {
-    super(message);
-    this.code = code;
-  }
-}
+class KeystoreError extends Error {}
 
 // What usually breaks unwrapping on each OS, and what the user can do about it.
 const UNWRAP_HINTS = {
@@ -73,10 +67,7 @@ async function loadOrCreateVaultKey(safeStorage, dataDir, opts = {}) {
       unwrapped = await safeStorage.decryptStringAsync(fs.readFileSync(keyPath));
     } catch (err) {
       const hint = UNWRAP_HINTS[platform] ? `\n\n${UNWRAP_HINTS[platform]}` : '';
-      throw new KeystoreError(
-        `The vault key could not be unlocked by the OS keychain: ${err.message}${hint}`,
-        'UNWRAP_FAILED',
-      );
+      throw new KeystoreError(`The vault key could not be unlocked by the OS keychain: ${err.message}${hint}`);
     }
     const key = unwrapped.result;
     if (Buffer.from(key, 'base64').length !== 32) {
